@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
+import { API_BASE_URL } from "@/lib/api";
 import type { UserRole } from "@/types/api";
 import {
   EMAIL_REGEX,
@@ -112,7 +113,7 @@ export default function SignupPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("http://localhost:8080/api/users/signup", {
+      const res = await fetch(`${API_BASE_URL}/api/users/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -125,7 +126,7 @@ export default function SignupPage() {
       }
 
       // 자동 로그인
-      const loginRes = await fetch("http://localhost:8080/api/users/login", {
+      const loginRes = await fetch(`${API_BASE_URL}/api/users/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.email, password: form.password }),

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
+import { API_BASE_URL } from "@/lib/api";
 
 export default function CreateCoursePage() {
   const router = useRouter();
@@ -92,7 +93,7 @@ export default function CreateCoursePage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("http://localhost:8080/api/courses", {
+      const res = await fetch(`${API_BASE_URL}/api/courses`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
 import { useEnrollmentStore } from "@/store/enrollment";
+import { API_BASE_URL } from "@/lib/api";
 import type { Course, CourseSortType, CourseListResponse } from "@/types/api";
 
 type FilterType = "all" | "enrolled" | "not_enrolled";
@@ -56,7 +57,7 @@ export default function CoursesPage() {
       setLoading(true);
       try {
         const res = await fetch(
-          `http://localhost:8080/api/courses?page=${pageNum}&size=10&sort=${sortType}`,
+          `${API_BASE_URL}/api/courses?page=${pageNum}&size=10&sort=${sortType}`,
         );
         const data: CourseListResponse = await res.json();
         setCourses((prev) =>
@@ -134,7 +135,7 @@ export default function CoursesPage() {
 
     setEnrolling(true);
     try {
-      const res = await fetch("http://localhost:8080/api/enrollments/batch", {
+      const res = await fetch(`${API_BASE_URL}/api/enrollments/batch`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
