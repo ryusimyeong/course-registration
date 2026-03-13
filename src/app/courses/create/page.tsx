@@ -34,6 +34,8 @@ export default function CreateCoursePage() {
     const newErrors: Record<string, string> = {};
     if (!form.title.trim()) {
       newErrors.title = "강의명을 입력해주세요.";
+    } else if (form.title.length > 100) {
+      newErrors.title = "강의명은 100자 이하로 입력해주세요.";
     }
     const rawMaxStudents = form.maxStudents.replace(/,/g, "");
     if (!rawMaxStudents) {
@@ -139,6 +141,7 @@ export default function CreateCoursePage() {
             id="title"
             name="title"
             type="text"
+            maxLength={100}
             placeholder="너나위의 내집마련 기초반"
             value={form.title}
             onChange={handleChange}
