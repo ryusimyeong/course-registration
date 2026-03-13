@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
 import { apiFetch, ApiError } from "@/lib/api";
+import { useGuardRedirect } from "@/hooks/useGuardRedirect";
 
 export default function CreateCoursePage() {
   const router = useRouter();
@@ -18,18 +19,8 @@ export default function CreateCoursePage() {
 
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
-
-  useEffect(() => {
-    if (!user) {
-      useToastStore.getState().show("로그인해주세요.", "error");
-      router.replace("/courses");
-      return;
-    }
-    if (user.role !== "INSTRUCTOR") {
-      useToastStore.getState().show("강사만 접근할 수 있습니다.", "error");
-      router.replace("/courses");
-    }
-  }, [user, router]);
+  useGuardRedirect(!user, "로그인해주세요.", "/courses");
+  useGuardRedirect(!!user && user.role !== "INSTRUCTOR", "강사만 접근할 수 있습니다.", "/courses");
 
   const validate = () => {
     const newErrors: Record<string, string> = {};

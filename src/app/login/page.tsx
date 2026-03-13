@@ -1,27 +1,21 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
 import { apiFetch } from "@/lib/api";
+import { useGuardRedirect } from "@/hooks/useGuardRedirect";
 import type { LoginResponse } from "@/types/api";
 
 export default function LoginPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const skipGuard = useGuardRedirect(!!user, "이미 로그인된 상태입니다.", "/courses");
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const didLoginHere = useRef(false);
-
-  useEffect(() => {
-    if (user && !didLoginHere.current) {
-      useToastStore.getState().show("이미 로그인된 상태입니다.", "error");
-      router.replace("/courses");
-    }
-  }, [user, router]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -59,7 +53,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify(form),
       });
-      didLoginHere.current = true;
+      skipGuard.current = true;
       useAuthStore.getState().login(data.accessToken, data.user);
       useToastStore.getState().show("로그인되었습니다.");
       router.push("/courses");

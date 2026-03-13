@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
 import { apiFetch } from "@/lib/api";
+import { useGuardRedirect } from "@/hooks/useGuardRedirect";
 import type { UserRole, LoginResponse } from "@/types/api";
 import {
   EMAIL_REGEX,
@@ -19,15 +20,7 @@ import {
 export default function SignupPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-
-  const didSignupHere = useRef(false);
-
-  useEffect(() => {
-    if (user && !didSignupHere.current) {
-      useToastStore.getState().show("이미 로그인된 상태입니다.", "error");
-      router.replace("/courses");
-    }
-  }, [user, router]);
+  const skipGuard = useGuardRedirect(!!user, "이미 로그인된 상태입니다.", "/courses");
 
   const [form, setForm] = useState({
     name: "",
@@ -126,7 +119,7 @@ export default function SignupPage() {
           method: "POST",
           body: JSON.stringify({ email: form.email, password: form.password }),
         });
-        didSignupHere.current = true;
+        skipGuard.current = true;
         useAuthStore.getState().login(data.accessToken, data.user);
       } catch {
         // 자동 로그인 실패해도 회원가입은 성공
