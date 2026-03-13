@@ -13,6 +13,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -30,7 +31,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} font-sans antialiased`}>
         <AuthHydration />
         <ToastContainer />
-        <div className="mx-auto min-h-dvh max-w-screen-sm bg-white">
+        <div className="mx-auto min-h-dvh max-w-screen-sm bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           {children}
         </div>
       </body>

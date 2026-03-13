@@ -35,9 +35,10 @@ export default function CreateCoursePage() {
     if (!form.title.trim()) {
       newErrors.title = "강의명을 입력해주세요.";
     }
-    if (!form.maxStudents) {
+    const rawMaxStudents = form.maxStudents.replace(/,/g, "");
+    if (!rawMaxStudents) {
       newErrors.maxStudents = "수강 인원을 입력해주세요.";
-    } else if (Number(form.maxStudents) < 1) {
+    } else if (Number(rawMaxStudents) < 1) {
       newErrors.maxStudents = "최대 수강 인원은 1명 이상이어야 합니다.";
     }
     const rawPrice = form.price.replace(/,/g, "");
@@ -62,14 +63,14 @@ export default function CreateCoursePage() {
     }
   };
 
-  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNumberChange = (name: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const digits = e.target.value.replace(/[^\d]/g, "");
     const formatted = digits ? Number(digits).toLocaleString("ko-KR") : "";
-    setForm((prev) => ({ ...prev, price: formatted }));
-    if (errors.price) {
+    setForm((prev) => ({ ...prev, [name]: formatted }));
+    if (errors[name]) {
       setErrors((prev) => {
         const next = { ...prev };
-        delete next.price;
+        delete next[name];
         return next;
       });
     }
@@ -98,7 +99,7 @@ export default function CreateCoursePage() {
         body: JSON.stringify({
           title: form.title,
           instructorName: user?.name ?? "",
-          maxStudents: Number(form.maxStudents),
+          maxStudents: Number(form.maxStudents.replace(/,/g, "")),
           price: Number(form.price.replace(/,/g, "")),
         }),
       });
@@ -158,11 +159,11 @@ export default function CreateCoursePage() {
           <input
             id="maxStudents"
             name="maxStudents"
-            type="number"
-            min="1"
+            type="text"
+            inputMode="numeric"
             placeholder="10"
             value={form.maxStudents}
-            onChange={handleChange}
+            onChange={handleNumberChange("maxStudents")}
             className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
           />
           {errors.maxStudents && (
@@ -181,7 +182,7 @@ export default function CreateCoursePage() {
             inputMode="numeric"
             placeholder="200,000"
             value={form.price}
-            onChange={handlePriceChange}
+            onChange={handleNumberChange("price")}
             className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
           />
           {errors.price && (

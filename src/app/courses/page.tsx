@@ -244,7 +244,7 @@ export default function CoursesPage() {
                 <div className="flex items-center justify-between text-sm text-gray-500">
                   <span>강사명: {course.instructorName}</span>
                   <span>
-                    수강인원 {course.currentStudents}/{course.maxStudents}
+                    수강인원 {course.currentStudents.toLocaleString()}/{course.maxStudents.toLocaleString()}
                     {course.isFull && (
                       <span className="ml-1 text-xs text-red-500">(마감)</span>
                     )}
