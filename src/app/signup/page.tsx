@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
-import { API_BASE_URL } from "@/lib/api";
-import type { UserRole } from "@/types/api";
+import { apiFetch } from "@/lib/api";
+import type { UserRole, LoginResponse } from "@/types/api";
 import {
   EMAIL_REGEX,
   PHONE_REGEX,
@@ -20,8 +20,10 @@ export default function SignupPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
 
+  const didSignupHere = useRef(false);
+
   useEffect(() => {
-    if (user) {
+    if (user && !didSignupHere.current) {
       useToastStore.getState().show("이미 로그인된 상태입니다.", "error");
       router.replace("/courses");
     }
@@ -113,34 +115,29 @@ export default function SignupPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/users/signup`, {
+      await apiFetch("/api/users/signup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        useToastStore.getState().show(err.message || "회원가입에 실패했습니다.", "error");
-        return;
-      }
-
       // 자동 로그인
-      const loginRes = await fetch(`${API_BASE_URL}/api/users/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.email, password: form.password }),
-      });
-
-      if (loginRes.ok) {
-        const data = await loginRes.json();
+      try {
+        const data = await apiFetch<LoginResponse>("/api/users/login", {
+          method: "POST",
+          body: JSON.stringify({ email: form.email, password: form.password }),
+        });
+        didSignupHere.current = true;
         useAuthStore.getState().login(data.accessToken, data.user);
+      } catch {
+        // 자동 로그인 실패해도 회원가입은 성공
       }
 
       useToastStore.getState().show("회원가입이 완료되었습니다.");
       router.push("/courses");
-    } catch {
-      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
+    } catch (e) {
+      if (e instanceof Error && e.message !== "인증 만료") {
+        useToastStore.getState().show(e.message || "서버 연결에 실패했습니다.", "error");
+      }
     } finally {
       setSubmitting(false);
     }

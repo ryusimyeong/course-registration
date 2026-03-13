@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
-import { API_BASE_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import type { LoginResponse } from "@/types/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,9 +14,10 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const didLoginHere = useRef(false);
 
   useEffect(() => {
-    if (user) {
+    if (user && !didLoginHere.current) {
       useToastStore.getState().show("이미 로그인된 상태입니다.", "error");
       router.replace("/courses");
     }
@@ -53,24 +55,18 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/users/login`, {
+      const data = await apiFetch<LoginResponse>("/api/users/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-
-      if (!res.ok) {
-        const err = await res.json();
-        useToastStore.getState().show(err.message || "로그인에 실패했습니다.", "error");
-        return;
-      }
-
-      const data = await res.json();
+      didLoginHere.current = true;
       useAuthStore.getState().login(data.accessToken, data.user);
       useToastStore.getState().show("로그인되었습니다.");
       router.push("/courses");
-    } catch {
-      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
+    } catch (e) {
+      if (e instanceof Error && e.message !== "인증 만료") {
+        useToastStore.getState().show(e.message || "서버 연결에 실패했습니다.", "error");
+      }
     } finally {
       setSubmitting(false);
     }

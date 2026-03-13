@@ -6,8 +6,13 @@ import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
 import { useEnrollmentStore } from "@/store/enrollment";
-import { API_BASE_URL } from "@/lib/api";
-import type { Course, CourseSortType, CourseListResponse } from "@/types/api";
+import { apiFetch, ApiError } from "@/lib/api";
+import type {
+  Course,
+  CourseSortType,
+  CourseListResponse,
+  BatchEnrollResponse,
+} from "@/types/api";
 
 type FilterType = "all" | "enrolled" | "not_enrolled";
 
@@ -56,10 +61,9 @@ export default function CoursesPage() {
       }
       setLoading(true);
       try {
-        const res = await fetch(
-          `${API_BASE_URL}/api/courses?page=${pageNum}&size=10&sort=${sortType}`,
+        const data = await apiFetch<CourseListResponse>(
+          `/api/courses?page=${pageNum}&size=10&sort=${sortType}`,
         );
-        const data: CourseListResponse = await res.json();
         setCourses((prev) =>
           reset ? data.content : [...prev, ...data.content],
         );
@@ -135,38 +139,27 @@ export default function CoursesPage() {
 
     setEnrolling(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/enrollments/batch`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
+      const data = await apiFetch<BatchEnrollResponse>(
+        "/api/enrollments/batch",
+        {
+          method: "POST",
+          auth: true,
+          body: JSON.stringify({ courseIds: Array.from(selectedIds) }),
         },
-        body: JSON.stringify({ courseIds: Array.from(selectedIds) }),
-      });
-
-      if (res.status === 401) {
-        useToastStore.getState().show("로그인이 만료되었습니다. 다시 로그인해주세요.", "error");
-        useAuthStore.getState().logout();
-        router.push("/login");
-        return;
-      }
-
-      const data = await res.json();
+      );
 
       if (data.success?.length > 0) {
-        const successIds = data.success.map(
-          (s: { courseId: number }) => s.courseId,
-        );
+        const successIds = data.success.map((s) => s.courseId);
         if (user) {
           useEnrollmentStore.getState().addEnrollments(user.id, successIds);
         }
         useToastStore.getState().show(
-          `수강 신청 완료: ${data.success.map((s: { courseTitle: string }) => s.courseTitle).join(", ")}`,
+          `수강 신청 완료: ${data.success.map((s) => s.courseTitle).join(", ")}`,
         );
       }
       if (data.failed?.length > 0) {
         useToastStore.getState().show(
-          `신청 실패: ${data.failed.map((f: { reason: string }) => f.reason).join(", ")}`,
+          `신청 실패: ${data.failed.map((f) => f.reason).join(", ")}`,
           "error",
         );
       }
@@ -176,8 +169,12 @@ export default function CoursesPage() {
 
       setSelectedIds(new Set());
       fetchCourses(0, sort, true);
-    } catch {
-      useToastStore.getState().show("수강 신청에 실패했습니다.", "error");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        router.push("/login");
+      } else {
+        useToastStore.getState().show("수강 신청에 실패했습니다.", "error");
+      }
     } finally {
       setEnrolling(false);
     }

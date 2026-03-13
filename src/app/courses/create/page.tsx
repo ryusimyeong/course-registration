@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
-import { API_BASE_URL } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 
 export default function CreateCoursePage() {
   const router = useRouter();
@@ -93,12 +93,9 @@ export default function CreateCoursePage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/courses`, {
+      await apiFetch("/api/courses", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
+        auth: true,
         body: JSON.stringify({
           title: form.title,
           instructorName: user?.name ?? "",
@@ -107,23 +104,14 @@ export default function CreateCoursePage() {
         }),
       });
 
-      if (res.status === 401) {
-        useToastStore.getState().show("로그인이 만료되었습니다. 다시 로그인해주세요.", "error");
-        useAuthStore.getState().logout();
-        router.push("/login");
-        return;
-      }
-
-      if (!res.ok) {
-        const err = await res.json();
-        useToastStore.getState().show(err.message || "강의 등록에 실패했습니다.", "error");
-        return;
-      }
-
       useToastStore.getState().show("강의가 등록되었습니다.");
       router.push("/courses");
-    } catch {
-      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        router.push("/login");
+      } else if (e instanceof Error && e.message !== "인증 만료") {
+        useToastStore.getState().show(e.message || "서버 연결에 실패했습니다.", "error");
+      }
     } finally {
       setSubmitting(false);
     }
