@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
@@ -8,9 +8,17 @@ import { useToastStore } from "@/store/toast";
 
 export default function LoginPage() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      useToastStore.getState().show("이미 로그인된 상태입니다.", "error");
+      router.replace("/courses");
+    }
+  }, [user, router]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};

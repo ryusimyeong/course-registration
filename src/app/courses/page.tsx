@@ -122,8 +122,8 @@ export default function CoursesPage() {
 
   const handleEnroll = async () => {
     if (!accessToken) {
-      useToastStore.getState().show("로그인이 필요합니다.", "error");
-      router.push("/login");
+      useToastStore.getState().show("회원가입이 필요합니다.", "error");
+      router.push("/");
       return;
     }
 

@@ -20,13 +20,13 @@ export default function CreateCoursePage() {
 
   useEffect(() => {
     if (!user) {
-      useToastStore.getState().show("로그인이 필요합니다.", "error");
-      router.push("/login");
+      useToastStore.getState().show("로그인해주세요.", "error");
+      router.replace("/courses");
       return;
     }
     if (user.role !== "INSTRUCTOR") {
-      useToastStore.getState().show("강사만 강의를 등록할 수 있습니다.", "error");
-      router.push("/courses");
+      useToastStore.getState().show("강사만 접근할 수 있습니다.", "error");
+      router.replace("/courses");
     }
   }, [user, router]);
 
