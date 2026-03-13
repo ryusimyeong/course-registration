@@ -1,3 +1,9 @@
+/**
+ * 홈 페이지 (메인 랜딩).
+ *
+ * 비로그인 사용자에게 로그인, 회원가입, 강의 목록 보기 링크를 제공한다.
+ * 이미 로그인된 사용자는 자동으로 강의 목록 페이지(/courses)로 리다이렉트된다.
+ */
 "use client";
 
 import { useEffect } from "react";
@@ -9,6 +15,7 @@ export default function Home() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
 
+  /** 로그인 상태면 강의 목록으로 자동 이동 */
   useEffect(() => {
     if (user) {
       router.replace("/courses");

@@ -1,45 +1,152 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 수강 신청 시스템
 
-## Getting Started
+강의 등록 및 수강 신청 서비스의 프론트엔드 애플리케이션입니다.
 
-First, run the development server:
+## 기술 스택
+
+| 영역 | 기술 |
+|------|------|
+| 프레임워크 | Next.js 16.1.6 (App Router) |
+| 언어 | TypeScript 5 |
+| UI | React 19, Tailwind CSS 4 |
+| 상태 관리 | Zustand 5 |
+| Node 버전 | >= 20.9.0 |
+
+## 시작하기
 
 ```bash
+# 의존성 설치
+npm install
+
+# 개발 서버 실행 (http://localhost:3000)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# 프로덕션 빌드
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> **백엔드 서버**: `http://localhost:8080` 에서 실행 중이어야 합니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 프로젝트 구조
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/                          # Next.js App Router 페이지
+│   ├── layout.tsx                # 루트 레이아웃 (서버 컴포넌트)
+│   ├── page.tsx                  # 홈 페이지 (로그인/회원가입 링크)
+│   ├── auth-hydration.tsx        # 인증 상태 복원 컴포넌트
+│   ├── toast.tsx                 # 전역 토스트 알림 컴포넌트
+│   ├── globals.css               # 전역 스타일 + 토스트 애니메이션
+│   ├── login/page.tsx            # 로그인 페이지
+│   ├── signup/page.tsx           # 회원가입 페이지
+│   └── courses/
+│       ├── page.tsx              # 강의 목록 (서버 컴포넌트 - SSR)
+│       ├── CourseListClient.tsx   # 강의 목록 클라이언트 인터랙션
+│       └── create/page.tsx       # 강의 등록 페이지 (강사 전용)
+├── components/
+│   └── FormField.tsx             # 공통 폼 필드 컴포넌트
+├── hooks/
+│   ├── useForm.ts                # 폼 상태 관리 커스텀 훅
+│   └── useGuardRedirect.ts       # 조건부 라우트 가드 훅
+├── lib/
+│   ├── api.ts                    # API 래퍼 (apiFetch) + 에러 핸들링
+│   ├── constants.ts              # 전역 상수 (매직 넘버 제거)
+│   ├── regex.ts                  # 정규표현식 상수
+│   └── validation.ts             # 폼 검증 유틸리티
+├── store/
+│   ├── auth.ts                   # 인증 상태 스토어 (Zustand)
+│   ├── enrollment.ts             # 수강 이력 스토어 (Zustand)
+│   └── toast.ts                  # 토스트 알림 스토어 (Zustand)
+└── types/
+    └── api.ts                    # API 요청/응답 타입 정의
+```
 
-## 수강 내역 관리
+## 기획서 구현 내용
 
-현재 백엔드 API에 사용자별 수강 내역을 조회하는 엔드포인트가 없기 때문에, 수강 신청 성공 시 클라이언트(localStorage)에서 `userId`와 `courseId`를 매핑하여 저장합니다.
+### 1. 회원가입 (`/signup`)
 
-- 저장 키: `enrollments_{userId}` (예: `enrollments_1`)
-- 저장 값: 수강 신청한 강의 ID 배열 (예: `[1, 3, 5]`)
-- 회원별로 별도 저장되므로 같은 브라우저에서 다른 계정으로 로그인해도 구분됨
-- 한계: localStorage 기반이므로 다른 기기/브라우저에서는 동기화되지 않음. 추후 서버 API가 추가되면 대체 필요
+- 이름, 이메일, 휴대폰 번호, 비밀번호, 회원 유형(수강생/강사) 입력
+- 전화번호 자동 하이픈 포매팅 (010-XXXX-XXXX)
+- 비밀번호 검증: 6~10자, 영문 소문자/대문자/숫자/특수문자 중 최소 2종 조합
+- 가입 성공 후 자동 로그인 → 강의 목록 페이지 이동
 
-## Learn More
+### 2. 로그인 (`/login`)
 
-To learn more about Next.js, take a look at the following resources:
+- 이메일 + 비밀번호로 JWT 토큰 발급
+- 토큰과 사용자 정보를 Zustand 스토어 + localStorage에 저장
+- 이미 로그인된 사용자는 강의 목록으로 자동 리다이렉트
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. 강의 등록 (`/courses/create`)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- 강사(INSTRUCTOR) 역할만 접근 가능
+- 강의명(최대 100자), 수강 인원, 가격 입력
+- 수강 인원/가격에 천 단위 콤마 자동 포매팅
+- 비로그인/수강생은 가드에 의해 리다이렉트
 
-## Deploy on Vercel
+### 4. 강의 목록 조회 (`/courses`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **서버 사이드 렌더링**: 첫 페이지 데이터를 서버에서 조회하여 SEO 최적화
+- 무한 스크롤 (IntersectionObserver)으로 페이지네이션
+- 정렬: 최근 등록순 / 신청자 많은순 / 신청률 높은순
+- 가격, 수강인원, 마감 상태 표시
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 5. 수강 신청
+
+- 복수 강의 선택 후 일괄 수강 신청 (배치 API: `POST /api/enrollments/batch`)
+- 성공/실패 항목을 분리하여 토스트로 결과 알림
+- 정원 마감된 강의는 체크박스 비활성화
+
+## 강의 목록 서버 컴포넌트화 (SSR)
+
+강의 목록 페이지(`/courses`)는 **서버 컴포넌트**로 구현되어 있습니다.
+
+### 이유
+
+1. **SEO 최적화**: 강의 목록은 검색엔진 크롤러가 인덱싱해야 하는 공개 콘텐츠입니다. 서버에서 HTML을 렌더링하면 크롤러가 JavaScript 실행 없이 강의 정보를 수집할 수 있습니다.
+2. **초기 로딩 성능**: 서버에서 첫 페이지 데이터를 미리 조회하므로 사용자가 빈 화면 대신 즉시 강의 목록을 볼 수 있습니다.
+3. **구조 분리**: 서버 컴포넌트(`page.tsx`)가 데이터 조회를, 클라이언트 컴포넌트(`CourseListClient.tsx`)가 인터랙션(정렬, 필터, 무한 스크롤, 수강 신청)을 담당하여 관심사를 분리합니다.
+
+### 다른 페이지가 클라이언트 컴포넌트인 이유
+
+- **로그인/회원가입/강의 등록**: 폼 입력, 실시간 검증, 상태 관리(useState, useForm)가 필수적이며 SEO 대상이 아니므로 클라이언트 컴포넌트가 적절합니다.
+- **홈 페이지**: 로그인 상태에 따른 리다이렉트 로직이 있어 클라이언트 컴포넌트입니다.
+
+## 기획서에 없는 추가 구현 사항
+
+### 1. 수강 내역 관리 (클라이언트 저장 방식)
+
+백엔드 API에 사용자별 수강 내역 조회 엔드포인트가 없어, 수강 신청 성공 시 클라이언트(localStorage)에서 관리합니다.
+
+- **저장 키**: `enrollments_{userId}` (예: `enrollments_1`)
+- **저장 값**: 수강 신청한 강의 ID 배열 (예: `[1, 3, 5]`)
+- 로그인 사용자별로 별도 저장되어 같은 브라우저에서 다른 계정 구분 가능
+- **수강 중 뱃지**: 이미 신청한 강의에 "수강 중" 라벨 표시
+- **중복 신청 방지**: 이미 수강 중인 강의는 체크박스 비활성화
+- **필터링**: 전체 / 수강 중 / 미수강 필터 탭 (로그인 사용자에게만 표시)
+- **한계**: localStorage 기반이므로 다른 기기/브라우저에서 동기화되지 않음. 서버 API가 추가되면 대체 필요
+
+### 2. 자동 로그인
+
+회원가입 성공 후 별도 로그인 없이 자동으로 로그인 API를 호출하여 즉시 인증 상태로 전환합니다.
+
+### 3. 토스트 알림 시스템
+
+Zustand 기반 전역 토스트 알림으로 성공/에러 메시지를 사용자에게 전달합니다. 3초 후 자동 소멸되며 클릭으로 즉시 닫을 수 있습니다.
+
+### 4. 인증 토큰 자동 만료 처리
+
+API 호출 시 401 응답을 받으면 자동으로 로그아웃 처리 + 토스트 알림을 표시합니다. (`apiFetch` 래퍼에서 일괄 처리)
+
+### 5. 비밀번호 특수문자 검증
+
+기획서 원본은 "영문 소문자, 대문자, 숫자 중 최소 두 가지 이상 조합"이나, 보안 강화를 위해 특수문자도 유형에 포함하여 4종 중 2종 이상 조합으로 확장했습니다.
+
+## API 명세
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| POST | `/api/users/signup` | 회원가입 |
+| POST | `/api/users/login` | 로그인 (JWT 발급) |
+| POST | `/api/courses` | 강의 개설 (강사, 인증 필요) |
+| GET | `/api/courses` | 강의 목록 조회 (page, size, sort) |
+| POST | `/api/enrollments/batch` | 복수 수강 신청 (인증 필요) |

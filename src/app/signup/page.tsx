@@ -1,85 +1,75 @@
+/**
+ * 회원가입 페이지.
+ *
+ * 이름, 이메일, 휴대폰 번호, 비밀번호, 회원 유형(수강생/강사)을 입력받아
+ * 회원가입 API를 호출한다.
+ * 가입 성공 후 자동으로 로그인 API를 호출하여 즉시 인증 상태로 전환하고
+ * 강의 목록 페이지로 이동한다. (자동 로그인 실패 시에도 가입은 유효)
+ *
+ * 검증은 validation.ts의 유틸 함수를 사용하며,
+ * 전화번호는 자동 하이픈 포매팅(010-XXXX-XXXX)을 적용한다.
+ */
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, handleApiError } from "@/lib/api";
 import { useGuardRedirect } from "@/hooks/useGuardRedirect";
-import type { UserRole, LoginResponse } from "@/types/api";
+import { useForm } from "@/hooks/useForm";
+import { FormField } from "@/components/FormField";
 import {
-  EMAIL_REGEX,
-  PHONE_REGEX,
-  DIGITS_ONLY_REGEX,
-  LOWERCASE_REGEX,
-  UPPERCASE_REGEX,
-  DIGIT_REGEX,
-  SPECIAL_CHAR_REGEX,
-} from "@/lib/regex";
+  validateName,
+  validateEmail,
+  validatePhone,
+  validatePassword,
+} from "@/lib/validation";
+import { DIGITS_ONLY_REGEX } from "@/lib/regex";
+import type { UserRole, LoginResponse } from "@/types/api";
 
 export default function SignupPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const skipGuard = useGuardRedirect(!!user, "이미 로그인된 상태입니다.", "/courses");
 
-  const [form, setForm] = useState({
+  const {
+    form,
+    errors,
+    setErrors,
+    submitting,
+    setSubmitting,
+    handleChange,
+    setField,
+  } = useForm({
     name: "",
     email: "",
     phone: "",
     password: "",
-    role: "STUDENT" as UserRole,
+    role: "STUDENT" as string,
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!form.name.trim()) {
-      newErrors.name = "이름을 입력해주세요.";
+    const nameErr = validateName(form.name);
+    if (nameErr) {
+      newErrors.name = nameErr;
     }
-    if (!form.email.trim()) {
-      newErrors.email = "이메일을 입력해주세요.";
-    } else if (!EMAIL_REGEX.test(form.email)) {
-      newErrors.email = "올바른 이메일 형식이 아닙니다.";
+    const emailErr = validateEmail(form.email);
+    if (emailErr) {
+      newErrors.email = emailErr;
     }
-    if (!form.phone.trim()) {
-      newErrors.phone = "휴대폰 번호를 입력해주세요.";
-    } else if (!PHONE_REGEX.test(form.phone)) {
-      newErrors.phone =
-        "올바른 휴대폰 번호 형식이 아닙니다. (예: 010-1234-5678)";
+    const phoneErr = validatePhone(form.phone);
+    if (phoneErr) {
+      newErrors.phone = phoneErr;
     }
-    if (!form.password) {
-      newErrors.password = "비밀번호를 입력해주세요.";
-    } else if (form.password.length < 6 || form.password.length > 10) {
-      newErrors.password = "비밀번호는 6~10자여야 합니다.";
-    } else {
-      const hasLower = LOWERCASE_REGEX.test(form.password);
-      const hasUpper = UPPERCASE_REGEX.test(form.password);
-      const hasDigit = DIGIT_REGEX.test(form.password);
-      const hasSpecial = SPECIAL_CHAR_REGEX.test(form.password);
-      if (
-        [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length < 2
-      ) {
-        newErrors.password =
-          "영문 소문자, 대문자, 숫자, 특수문자 중 최소 두 가지 이상 조합이 필요합니다.";
-      }
+    const passwordErr = validatePassword(form.password);
+    if (passwordErr) {
+      newErrors.password = passwordErr;
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,14 +80,7 @@ export default function SignupPage() {
     } else if (digits.length > 3) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
     }
-    setForm((prev) => ({ ...prev, phone: formatted }));
-    if (errors.phone) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.phone;
-        return next;
-      });
-    }
+    setField("phone", formatted);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,7 +93,7 @@ export default function SignupPage() {
     try {
       await apiFetch("/api/users/signup", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, role: form.role as UserRole }),
       });
 
       // 자동 로그인
@@ -128,9 +111,7 @@ export default function SignupPage() {
       useToastStore.getState().show("회원가입이 완료되었습니다.");
       router.push("/courses");
     } catch (e) {
-      if (e instanceof Error && e.message !== "인증 만료") {
-        useToastStore.getState().show(e.message || "서버 연결에 실패했습니다.", "error");
-      }
+      handleApiError(e);
     } finally {
       setSubmitting(false);
     }
@@ -141,80 +122,49 @@ export default function SignupPage() {
       <h1 className="mb-8 text-center text-xl font-bold">회원 가입</h1>
 
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5">
-        <fieldset className="flex flex-col gap-1.5">
-          <label htmlFor="name" className="text-sm font-medium text-gray-600">
-            이름
-          </label>
-          <input
-            id="name"
-            name="name"
-            type="text"
-            placeholder="홍길동"
-            value={form.name}
-            onChange={handleChange}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.name && (
-            <p className="text-xs text-red-500">{errors.name}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="name"
+          label="이름"
+          name="name"
+          type="text"
+          placeholder="홍길동"
+          value={form.name}
+          onChange={handleChange}
+          error={errors.name}
+        />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-sm font-medium text-gray-600">
-            이메일
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            placeholder="hong@weolbu.com"
-            value={form.email}
-            onChange={handleChange}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.email && (
-            <p className="text-xs text-red-500">{errors.email}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="email"
+          label="이메일"
+          name="email"
+          type="email"
+          placeholder="hong@weolbu.com"
+          value={form.email}
+          onChange={handleChange}
+          error={errors.email}
+        />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <label htmlFor="phone" className="text-sm font-medium text-gray-600">
-            휴대폰 번호
-          </label>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            placeholder="010-1234-5678"
-            value={form.phone}
-            onChange={handlePhoneChange}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.phone && (
-            <p className="text-xs text-red-500">{errors.phone}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="phone"
+          label="휴대폰 번호"
+          name="phone"
+          type="tel"
+          placeholder="010-1234-5678"
+          value={form.phone}
+          onChange={handlePhoneChange}
+          error={errors.phone}
+        />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <label
-            htmlFor="password"
-            className="text-sm font-medium text-gray-600"
-          >
-            비밀번호
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            placeholder="6~10자, 영문+숫자 조합"
-            value={form.password}
-            onChange={handleChange}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.password && (
-            <p className="text-xs text-red-500">{errors.password}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="password"
+          label="비밀번호"
+          name="password"
+          type="password"
+          placeholder="6~10자, 영문+숫자 조합"
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+        />
 
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1 text-sm font-medium text-gray-600">

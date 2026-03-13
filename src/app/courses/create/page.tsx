@@ -1,33 +1,50 @@
+/**
+ * 강의 등록 페이지.
+ *
+ * 강사(INSTRUCTOR) 역할의 사용자만 접근할 수 있다.
+ * 강의명, 수강 인원, 가격을 입력받아 강의 개설 API를 호출한다.
+ * 수강 인원과 가격은 숫자만 입력 가능하며 천 단위 콤마 포매팅이 적용된다.
+ *
+ * 비로그인 사용자와 수강생은 useGuardRedirect로 강의 목록으로 리다이렉트된다.
+ */
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, handleApiError } from "@/lib/api";
 import { useGuardRedirect } from "@/hooks/useGuardRedirect";
+import { useForm } from "@/hooks/useForm";
+import { FormField } from "@/components/FormField";
+import { COURSE_TITLE_MAX_LENGTH } from "@/lib/constants";
 
 export default function CreateCoursePage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    title: "",
-    maxStudents: "",
-    price: "",
-  });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
-
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   useGuardRedirect(!user, "로그인해주세요.", "/courses");
   useGuardRedirect(!!user && user.role !== "INSTRUCTOR", "강사만 접근할 수 있습니다.", "/courses");
 
+  const {
+    form,
+    errors,
+    setErrors,
+    submitting,
+    setSubmitting,
+    handleChange,
+    setField,
+  } = useForm({
+    title: "",
+    maxStudents: "",
+    price: "",
+  });
+
   const validate = () => {
     const newErrors: Record<string, string> = {};
     if (!form.title.trim()) {
       newErrors.title = "강의명을 입력해주세요.";
-    } else if (form.title.length > 100) {
-      newErrors.title = "강의명은 100자 이하로 입력해주세요.";
+    } else if (form.title.length > COURSE_TITLE_MAX_LENGTH) {
+      newErrors.title = `강의명은 ${COURSE_TITLE_MAX_LENGTH}자 이하로 입력해주세요.`;
     }
     const rawMaxStudents = form.maxStudents.replace(/,/g, "");
     if (!rawMaxStudents) {
@@ -45,29 +62,10 @@ export default function CreateCoursePage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
-  };
-
   const handleNumberChange = (name: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const digits = e.target.value.replace(/[^\d]/g, "");
     const formatted = digits ? Number(digits).toLocaleString("ko-KR") : "";
-    setForm((prev) => ({ ...prev, [name]: formatted }));
-    if (errors[name]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
+    setField(name, formatted);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,11 +96,7 @@ export default function CreateCoursePage() {
       useToastStore.getState().show("강의가 등록되었습니다.");
       router.push("/courses");
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        router.push("/login");
-      } else if (e instanceof Error && e.message !== "인증 만료") {
-        useToastStore.getState().show(e.message || "서버 연결에 실패했습니다.", "error");
-      }
+      handleApiError(e, "강의 등록에 실패했습니다.");
     } finally {
       setSubmitting(false);
     }
@@ -113,65 +107,41 @@ export default function CreateCoursePage() {
       <h1 className="mb-8 text-center text-xl font-bold">강의 등록</h1>
 
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5">
-        <fieldset className="flex flex-col gap-1.5">
-          <label htmlFor="title" className="text-sm font-medium text-gray-600">
-            강의명
-          </label>
-          <input
-            id="title"
-            name="title"
-            type="text"
-            maxLength={100}
-            placeholder="너나위의 내집마련 기초반"
-            value={form.title}
-            onChange={handleChange}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.title && (
-            <p className="text-xs text-red-500">{errors.title}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="title"
+          label="강의명"
+          name="title"
+          type="text"
+          maxLength={COURSE_TITLE_MAX_LENGTH}
+          placeholder="너나위의 내집마련 기초반"
+          value={form.title}
+          onChange={handleChange}
+          error={errors.title}
+        />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <label
-            htmlFor="maxStudents"
-            className="text-sm font-medium text-gray-600"
-          >
-            수강 인원
-          </label>
-          <input
-            id="maxStudents"
-            name="maxStudents"
-            type="text"
-            inputMode="numeric"
-            placeholder="10"
-            value={form.maxStudents}
-            onChange={handleNumberChange("maxStudents")}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.maxStudents && (
-            <p className="text-xs text-red-500">{errors.maxStudents}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="maxStudents"
+          label="수강 인원"
+          name="maxStudents"
+          type="text"
+          inputMode="numeric"
+          placeholder="10"
+          value={form.maxStudents}
+          onChange={handleNumberChange("maxStudents")}
+          error={errors.maxStudents}
+        />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <label htmlFor="price" className="text-sm font-medium text-gray-600">
-            가격
-          </label>
-          <input
-            id="price"
-            name="price"
-            type="text"
-            inputMode="numeric"
-            placeholder="200,000"
-            value={form.price}
-            onChange={handleNumberChange("price")}
-            className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
-          />
-          {errors.price && (
-            <p className="text-xs text-red-500">{errors.price}</p>
-          )}
-        </fieldset>
+        <FormField
+          fieldId="price"
+          label="가격"
+          name="price"
+          type="text"
+          inputMode="numeric"
+          placeholder="200,000"
+          value={form.price}
+          onChange={handleNumberChange("price")}
+          error={errors.price}
+        />
 
         <div className="mt-auto pt-6">
           <button
