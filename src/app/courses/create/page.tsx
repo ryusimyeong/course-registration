@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth";
+import { useToastStore } from "@/store/toast";
 
 export default function CreateCoursePage() {
   const router = useRouter();
@@ -19,12 +20,12 @@ export default function CreateCoursePage() {
 
   useEffect(() => {
     if (!user) {
-      alert("로그인이 필요합니다.");
+      useToastStore.getState().show("로그인이 필요합니다.", "error");
       router.push("/login");
       return;
     }
     if (user.role !== "INSTRUCTOR") {
-      alert("강사만 강의를 등록할 수 있습니다.");
+      useToastStore.getState().show("강사만 강의를 등록할 수 있습니다.", "error");
       router.push("/courses");
     }
   }, [user, router]);
@@ -39,9 +40,10 @@ export default function CreateCoursePage() {
     } else if (Number(form.maxStudents) < 1) {
       newErrors.maxStudents = "최대 수강 인원은 1명 이상이어야 합니다.";
     }
-    if (!form.price && form.price !== "0") {
+    const rawPrice = form.price.replace(/,/g, "");
+    if (!rawPrice && rawPrice !== "0") {
       newErrors.price = "가격을 입력해주세요.";
-    } else if (Number(form.price) < 0) {
+    } else if (Number(rawPrice) < 0) {
       newErrors.price = "가격은 0원 이상이어야 합니다.";
     }
     setErrors(newErrors);
@@ -60,6 +62,19 @@ export default function CreateCoursePage() {
     }
   };
 
+  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/[^\d]/g, "");
+    const formatted = digits ? Number(digits).toLocaleString("ko-KR") : "";
+    setForm((prev) => ({ ...prev, price: formatted }));
+    if (errors.price) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.price;
+        return next;
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) {
@@ -67,7 +82,7 @@ export default function CreateCoursePage() {
     }
 
     if (!accessToken) {
-      alert("로그인이 만료되었습니다.");
+      useToastStore.getState().show("로그인이 만료되었습니다.", "error");
       router.push("/login");
       return;
     }
@@ -84,12 +99,12 @@ export default function CreateCoursePage() {
           title: form.title,
           instructorName: user?.name ?? "",
           maxStudents: Number(form.maxStudents),
-          price: Number(form.price),
+          price: Number(form.price.replace(/,/g, "")),
         }),
       });
 
       if (res.status === 401) {
-        alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
+        useToastStore.getState().show("로그인이 만료되었습니다. 다시 로그인해주세요.", "error");
         useAuthStore.getState().logout();
         router.push("/login");
         return;
@@ -97,13 +112,14 @@ export default function CreateCoursePage() {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || "강의 등록에 실패했습니다.");
+        useToastStore.getState().show(err.message || "강의 등록에 실패했습니다.", "error");
         return;
       }
 
+      useToastStore.getState().show("강의가 등록되었습니다.");
       router.push("/courses");
     } catch {
-      alert("서버 연결에 실패했습니다.");
+      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
     } finally {
       setSubmitting(false);
     }
@@ -161,11 +177,11 @@ export default function CreateCoursePage() {
           <input
             id="price"
             name="price"
-            type="number"
-            min="0"
+            type="text"
+            inputMode="numeric"
             placeholder="200,000"
             value={form.price}
-            onChange={handleChange}
+            onChange={handlePriceChange}
             className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
           />
           {errors.price && (

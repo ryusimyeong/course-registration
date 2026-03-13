@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { AuthHydration } from "./auth-hydration";
+import { ToastContainer } from "./toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,6 +29,7 @@ export default function RootLayout({
     <html lang="ko">
       <body className={`${geistSans.variable} font-sans antialiased`}>
         <AuthHydration />
+        <ToastContainer />
         <div className="mx-auto min-h-dvh max-w-screen-sm bg-white">
           {children}
         </div>

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
+import { useToastStore } from "@/store/toast";
 import type { Course, CourseSortType, CourseListResponse } from "@/types/api";
 
 export default function CoursesPage() {
@@ -36,7 +37,7 @@ export default function CoursesPage() {
         setHasMore(!data.last);
         setPage(pageNum);
       } catch {
-        alert("강의 목록을 불러오는데 실패했습니다.");
+        useToastStore.getState().show("강의 목록을 불러오는데 실패했습니다.", "error");
       } finally {
         setLoading(false);
       }
@@ -93,13 +94,13 @@ export default function CoursesPage() {
 
   const handleEnroll = async () => {
     if (!accessToken) {
-      alert("로그인이 필요합니다.");
+      useToastStore.getState().show("로그인이 필요합니다.", "error");
       router.push("/login");
       return;
     }
 
     if (selectedIds.size === 0) {
-      alert("수강 신청할 강의를 선택해주세요.");
+      useToastStore.getState().show("수강 신청할 강의를 선택해주세요.", "error");
       return;
     }
 
@@ -115,7 +116,7 @@ export default function CoursesPage() {
       });
 
       if (res.status === 401) {
-        alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
+        useToastStore.getState().show("로그인이 만료되었습니다. 다시 로그인해주세요.", "error");
         useAuthStore.getState().logout();
         router.push("/login");
         return;
@@ -123,23 +124,25 @@ export default function CoursesPage() {
 
       const data = await res.json();
 
-      const messages: string[] = [];
       if (data.success?.length > 0) {
-        messages.push(
-          `성공: ${data.success.map((s: { courseTitle: string }) => s.courseTitle).join(", ")}`,
+        useToastStore.getState().show(
+          `수강 신청 완료: ${data.success.map((s: { courseTitle: string }) => s.courseTitle).join(", ")}`,
         );
       }
       if (data.failed?.length > 0) {
-        messages.push(
-          `실패: ${data.failed.map((f: { reason: string }) => f.reason).join(", ")}`,
+        useToastStore.getState().show(
+          `신청 실패: ${data.failed.map((f: { reason: string }) => f.reason).join(", ")}`,
+          "error",
         );
       }
-      alert(messages.join("\n") || "수강 신청이 완료되었습니다.");
+      if (!data.success?.length && !data.failed?.length) {
+        useToastStore.getState().show("수강 신청이 완료되었습니다.");
+      }
 
       setSelectedIds(new Set());
       fetchCourses(0, sort, true);
     } catch {
-      alert("수강 신청에 실패했습니다.");
+      useToastStore.getState().show("수강 신청에 실패했습니다.", "error");
     } finally {
       setEnrolling(false);
     }

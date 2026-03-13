@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
+import { useToastStore } from "@/store/toast";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -51,15 +52,16 @@ export default function LoginPage() {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || "로그인에 실패했습니다.");
+        useToastStore.getState().show(err.message || "로그인에 실패했습니다.", "error");
         return;
       }
 
       const data = await res.json();
       useAuthStore.getState().login(data.accessToken, data.user);
+      useToastStore.getState().show("로그인되었습니다.");
       router.push("/courses");
     } catch {
-      alert("서버 연결에 실패했습니다.");
+      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
     } finally {
       setSubmitting(false);
     }
