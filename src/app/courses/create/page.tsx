@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/auth";
 
 export default function CreateCoursePage() {
   const router = useRouter();
@@ -13,19 +14,20 @@ export default function CreateCoursePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
+  const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
+
   useEffect(() => {
-    const user = localStorage.getItem("user");
     if (!user) {
       alert("로그인이 필요합니다.");
       router.push("/login");
       return;
     }
-    const parsed = JSON.parse(user);
-    if (parsed.role !== "INSTRUCTOR") {
+    if (user.role !== "INSTRUCTOR") {
       alert("강사만 강의를 등록할 수 있습니다.");
       router.push("/courses");
     }
-  }, [router]);
+  }, [user, router]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -56,14 +58,11 @@ export default function CreateCoursePage() {
     e.preventDefault();
     if (!validate()) return;
 
-    const token = localStorage.getItem("accessToken");
-    if (!token) {
+    if (!accessToken) {
       alert("로그인이 만료되었습니다.");
       router.push("/login");
       return;
     }
-
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
 
     setSubmitting(true);
     try {
@@ -71,11 +70,11 @@ export default function CreateCoursePage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           title: form.title,
-          instructorName: user.name,
+          instructorName: user?.name ?? "",
           maxStudents: Number(form.maxStudents),
           price: Number(form.price),
         }),
@@ -83,8 +82,7 @@ export default function CreateCoursePage() {
 
       if (res.status === 401) {
         alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
+        useAuthStore.getState().logout();
         router.push("/login");
         return;
       }

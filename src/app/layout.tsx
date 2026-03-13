@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
+import { AuthHydration } from "./auth-hydration";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,6 +27,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body className={`${geistSans.variable} font-sans antialiased`}>
+        <AuthHydration />
         <div className="mx-auto min-h-dvh max-w-screen-sm bg-white">
           {children}
         </div>

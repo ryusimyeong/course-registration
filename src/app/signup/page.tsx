@@ -33,9 +33,10 @@ export default function SignupPage() {
       const hasLower = /[a-z]/.test(form.password);
       const hasUpper = /[A-Z]/.test(form.password);
       const hasDigit = /[0-9]/.test(form.password);
-      if ([hasLower, hasUpper, hasDigit].filter(Boolean).length < 2)
+      const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(form.password);
+      if ([hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length < 2)
         newErrors.password =
-          "영문 소문자, 대문자, 숫자 중 최소 두 가지 이상 조합이 필요합니다.";
+          "영문 소문자, 대문자, 숫자, 특수문자 중 최소 두 가지 이상 조합이 필요합니다.";
     }
 
     setErrors(newErrors);
@@ -49,6 +50,24 @@ export default function SignupPage() {
       setErrors((prev) => {
         const next = { ...prev };
         delete next[name];
+        return next;
+      });
+    }
+  };
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
+    let formatted = digits;
+    if (digits.length > 7) {
+      formatted = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+    } else if (digits.length > 3) {
+      formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    }
+    setForm((prev) => ({ ...prev, phone: formatted }));
+    if (errors.phone) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.phone;
         return next;
       });
     }
@@ -131,7 +150,7 @@ export default function SignupPage() {
             type="tel"
             placeholder="010-1234-5678"
             value={form.phone}
-            onChange={handleChange}
+            onChange={handlePhoneChange}
             className="h-12 rounded-lg border border-gray-300 px-4 text-base outline-none focus:border-gray-500"
           />
           {errors.phone && (

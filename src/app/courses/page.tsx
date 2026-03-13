@@ -3,12 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type {
-  Course,
-  CourseSortType,
-  CourseListResponse,
-  User,
-} from "@/types/api";
+import { useAuthStore } from "@/store/auth";
+import type { Course, CourseSortType, CourseListResponse } from "@/types/api";
 
 export default function CoursesPage() {
   const router = useRouter();
@@ -19,15 +15,9 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const observerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const stored = localStorage.getItem("user");
-    if (stored) {
-      setUser(JSON.parse(stored));
-    }
-  }, []);
 
   const fetchCourses = useCallback(
     async (pageNum: number, sortType: CourseSortType, reset = false) => {
@@ -91,8 +81,7 @@ export default function CoursesPage() {
   };
 
   const handleEnroll = async () => {
-    const token = localStorage.getItem("accessToken");
-    if (!token) {
+    if (!accessToken) {
       alert("로그인이 필요합니다.");
       router.push("/login");
       return;
@@ -109,15 +98,14 @@ export default function CoursesPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({ courseIds: Array.from(selectedIds) }),
       });
 
       if (res.status === 401) {
         alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
+        useAuthStore.getState().logout();
         router.push("/login");
         return;
       }
@@ -147,9 +135,7 @@ export default function CoursesPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("user");
-    setUser(null);
+    useAuthStore.getState().logout();
     router.push("/");
   };
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useAuthStore } from "@/store/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,8 +50,7 @@ export default function LoginPage() {
       }
 
       const data = await res.json();
-      localStorage.setItem("accessToken", data.accessToken);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      useAuthStore.getState().login(data.accessToken, data.user);
       router.push("/courses");
     } catch {
       alert("서버 연결에 실패했습니다.");
