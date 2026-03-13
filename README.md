@@ -1,16 +1,16 @@
-# 수강 신청 시스템
+# 월급쟁이부자들 프론트엔드 과제 - 류시명
 
-강의 등록 및 수강 신청 서비스의 프론트엔드 애플리케이션입니다.
+월급쟁이부자들 프론트엔드 과제 프로젝트입니다.
 
 ## 기술 스택
 
-| 영역 | 기술 |
-|------|------|
+| 영역       | 기술                        |
+| ---------- | --------------------------- |
 | 프레임워크 | Next.js 16.1.6 (App Router) |
-| 언어 | TypeScript 5 |
-| UI | React 19, Tailwind CSS 4 |
-| 상태 관리 | Zustand 5 |
-| Node 버전 | >= 20.9.0 |
+| 언어       | TypeScript 5                |
+| UI         | React 19, Tailwind CSS 4    |
+| 상태 관리  | Zustand 5                   |
+| Node 버전  | >= 20.9.0                   |
 
 ## 시작하기
 
@@ -143,10 +143,10 @@ API 호출 시 401 응답을 받으면 자동으로 로그아웃 처리 + 토스
 
 ## API 명세
 
-| 메서드 | 경로 | 설명 |
-|--------|------|------|
-| POST | `/api/users/signup` | 회원가입 |
-| POST | `/api/users/login` | 로그인 (JWT 발급) |
-| POST | `/api/courses` | 강의 개설 (강사, 인증 필요) |
-| GET | `/api/courses` | 강의 목록 조회 (page, size, sort) |
-| POST | `/api/enrollments/batch` | 복수 수강 신청 (인증 필요) |
+| 메서드 | 경로                     | 설명                              |
+| ------ | ------------------------ | --------------------------------- |
+| POST   | `/api/users/signup`      | 회원가입                          |
+| POST   | `/api/users/login`       | 로그인 (JWT 발급)                 |
+| POST   | `/api/courses`           | 강의 개설 (강사, 인증 필요)       |
+| GET    | `/api/courses`           | 강의 목록 조회 (page, size, sort) |
+| POST   | `/api/enrollments/batch` | 복수 수강 신청 (인증 필요)        |
