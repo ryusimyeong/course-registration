@@ -19,24 +19,37 @@ export default function SignupPage() {
   const validate = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!form.name.trim()) newErrors.name = "이름을 입력해주세요.";
-    if (!form.email.trim()) newErrors.email = "이메일을 입력해주세요.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+    if (!form.name.trim()) {
+      newErrors.name = "이름을 입력해주세요.";
+    }
+    if (!form.email.trim()) {
+      newErrors.email = "이메일을 입력해주세요.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       newErrors.email = "올바른 이메일 형식이 아닙니다.";
-    if (!form.phone.trim()) newErrors.phone = "휴대폰 번호를 입력해주세요.";
-    else if (!/^010-\d{4}-\d{4}$/.test(form.phone))
-      newErrors.phone = "올바른 휴대폰 번호 형식이 아닙니다. (예: 010-1234-5678)";
-    if (!form.password) newErrors.password = "비밀번호를 입력해주세요.";
-    else if (form.password.length < 6 || form.password.length > 10)
+    }
+    if (!form.phone.trim()) {
+      newErrors.phone = "휴대폰 번호를 입력해주세요.";
+    } else if (!/^010-\d{4}-\d{4}$/.test(form.phone)) {
+      newErrors.phone =
+        "올바른 휴대폰 번호 형식이 아닙니다. (예: 010-1234-5678)";
+    }
+    if (!form.password) {
+      newErrors.password = "비밀번호를 입력해주세요.";
+    } else if (form.password.length < 6 || form.password.length > 10) {
       newErrors.password = "비밀번호는 6~10자여야 합니다.";
-    else {
+    } else {
       const hasLower = /[a-z]/.test(form.password);
       const hasUpper = /[A-Z]/.test(form.password);
       const hasDigit = /[0-9]/.test(form.password);
-      const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(form.password);
-      if ([hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length < 2)
+      const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(
+        form.password,
+      );
+      if (
+        [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length < 2
+      ) {
         newErrors.password =
           "영문 소문자, 대문자, 숫자, 특수문자 중 최소 두 가지 이상 조합이 필요합니다.";
+      }
     }
 
     setErrors(newErrors);
@@ -75,7 +88,9 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      return;
+    }
 
     setSubmitting(true);
     try {

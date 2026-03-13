@@ -21,7 +21,9 @@ export default function CoursesPage() {
 
   const fetchCourses = useCallback(
     async (pageNum: number, sortType: CourseSortType, reset = false) => {
-      if (loading) return;
+      if (loading) {
+        return;
+      }
       setLoading(true);
       try {
         const res = await fetch(
@@ -58,15 +60,21 @@ export default function CoursesPage() {
     );
 
     const el = observerRef.current;
-    if (el) observer.observe(el);
+    if (el) {
+      observer.observe(el);
+    }
 
     return () => {
-      if (el) observer.unobserve(el);
+      if (el) {
+        observer.unobserve(el);
+      }
     };
   }, [hasMore, loading, page, sort, fetchCourses]);
 
   const handleSortChange = (newSort: CourseSortType) => {
-    if (newSort === sort) return;
+    if (newSort === sort) {
+      return;
+    }
     setSort(newSort);
     setSelectedIds(new Set());
   };
@@ -74,8 +82,11 @@ export default function CoursesPage() {
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
       return next;
     });
   };

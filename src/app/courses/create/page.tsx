@@ -31,13 +31,19 @@ export default function CreateCoursePage() {
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-    if (!form.title.trim()) newErrors.title = "강의명을 입력해주세요.";
-    if (!form.maxStudents) newErrors.maxStudents = "수강 인원을 입력해주세요.";
-    else if (Number(form.maxStudents) < 1)
+    if (!form.title.trim()) {
+      newErrors.title = "강의명을 입력해주세요.";
+    }
+    if (!form.maxStudents) {
+      newErrors.maxStudents = "수강 인원을 입력해주세요.";
+    } else if (Number(form.maxStudents) < 1) {
       newErrors.maxStudents = "최대 수강 인원은 1명 이상이어야 합니다.";
-    if (!form.price && form.price !== "0") newErrors.price = "가격을 입력해주세요.";
-    else if (Number(form.price) < 0)
+    }
+    if (!form.price && form.price !== "0") {
+      newErrors.price = "가격을 입력해주세요.";
+    } else if (Number(form.price) < 0) {
       newErrors.price = "가격은 0원 이상이어야 합니다.";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -56,7 +62,9 @@ export default function CreateCoursePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      return;
+    }
 
     if (!accessToken) {
       alert("로그인이 만료되었습니다.");

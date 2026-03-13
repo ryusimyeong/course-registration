@@ -13,8 +13,12 @@ export default function LoginPage() {
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-    if (!form.email.trim()) newErrors.email = "이메일을 입력해주세요.";
-    if (!form.password) newErrors.password = "비밀번호를 입력해주세요.";
+    if (!form.email.trim()) {
+      newErrors.email = "이메일을 입력해주세요.";
+    }
+    if (!form.password) {
+      newErrors.password = "비밀번호를 입력해주세요.";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -33,7 +37,9 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      return;
+    }
 
     setSubmitting(true);
     try {
