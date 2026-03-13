@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## 수강 내역 관리
+
+현재 백엔드 API에 사용자별 수강 내역을 조회하는 엔드포인트가 없기 때문에, 수강 신청 성공 시 클라이언트(localStorage)에서 `userId`와 `courseId`를 매핑하여 저장합니다.
+
+- 저장 키: `enrollments_{userId}` (예: `enrollments_1`)
+- 저장 값: 수강 신청한 강의 ID 배열 (예: `[1, 3, 5]`)
+- 회원별로 별도 저장되므로 같은 브라우저에서 다른 계정으로 로그인해도 구분됨
+- 한계: localStorage 기반이므로 다른 기기/브라우저에서는 동기화되지 않음. 추후 서버 API가 추가되면 대체 필요
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

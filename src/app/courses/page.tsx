@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
+import { useEnrollmentStore } from "@/store/enrollment";
 import type { Course, CourseSortType, CourseListResponse } from "@/types/api";
+
+type FilterType = "all" | "enrolled" | "not_enrolled";
 
 export default function CoursesPage() {
   const router = useRouter();
@@ -16,9 +19,34 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
+  const [filter, setFilter] = useState<FilterType>("all");
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
+  const enrolledMap = useEnrollmentStore((s) => s.enrolledMap);
   const observerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (user) {
+      useEnrollmentStore.getState().hydrate(user.id);
+    }
+  }, [user]);
+
+  const enrolledIds = useMemo(() => {
+    if (!user) {
+      return new Set<number>();
+    }
+    return enrolledMap[user.id] ?? new Set<number>();
+  }, [user, enrolledMap]);
+
+  const filteredCourses = useMemo(() => {
+    if (filter === "all") {
+      return courses;
+    }
+    if (filter === "enrolled") {
+      return courses.filter((c) => enrolledIds.has(c.id));
+    }
+    return courses.filter((c) => !enrolledIds.has(c.id));
+  }, [courses, filter, enrolledIds]);
 
   const fetchCourses = useCallback(
     async (pageNum: number, sortType: CourseSortType, reset = false) => {
@@ -125,6 +153,12 @@ export default function CoursesPage() {
       const data = await res.json();
 
       if (data.success?.length > 0) {
+        const successIds = data.success.map(
+          (s: { courseId: number }) => s.courseId,
+        );
+        if (user) {
+          useEnrollmentStore.getState().addEnrollments(user.id, successIds);
+        }
         useToastStore.getState().show(
           `수강 신청 완료: ${data.success.map((s: { courseTitle: string }) => s.courseTitle).join(", ")}`,
         );
@@ -152,6 +186,12 @@ export default function CoursesPage() {
     useAuthStore.getState().logout();
     router.push("/");
   };
+
+  const filterOptions: { value: FilterType; label: string }[] = [
+    { value: "all", label: "전체" },
+    { value: "enrolled", label: "수강 중" },
+    { value: "not_enrolled", label: "미수강" },
+  ];
 
   const sortOptions: { value: CourseSortType; label: string }[] = [
     { value: "recent", label: "최근 등록순" },
@@ -212,48 +252,83 @@ export default function CoursesPage() {
             </button>
           ))}
         </nav>
+
+        {/* Filter */}
+        {user && (
+          <div className="mt-2 flex gap-2">
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setFilter(opt.value)}
+                className={`rounded-full px-3 py-1 text-xs transition-colors ${
+                  filter === opt.value
+                    ? "bg-gray-800 text-white"
+                    : "bg-gray-100 text-gray-500"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* Course List */}
       <ul className="flex flex-col gap-3 px-6 pt-4">
-        {courses.map((course) => (
-          <li key={course.id}>
-            <label
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
-                selectedIds.has(course.id)
-                  ? "border-gray-800 bg-gray-50"
-                  : "border-gray-200"
-              } ${course.isFull ? "opacity-50" : ""}`}
-            >
-              <input
-                type="checkbox"
-                checked={selectedIds.has(course.id)}
-                onChange={() => toggleSelect(course.id)}
-                disabled={course.isFull}
-                className="mt-1 h-5 w-5 shrink-0 accent-gray-800"
-              />
-              <div className="flex flex-1 flex-col gap-1">
-                <div className="flex items-start justify-between">
-                  <h2 className="font-semibold leading-tight">
-                    {course.title}
-                  </h2>
-                  <span className="shrink-0 text-sm font-bold">
-                    {formatPrice(course.price)}
-                  </span>
+        {filteredCourses.map((course) => {
+          const enrolled = user ? enrolledIds.has(course.id) : false;
+          const disabled = course.isFull || enrolled;
+
+          return (
+            <li key={course.id}>
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                  selectedIds.has(course.id)
+                    ? "border-gray-800 bg-gray-50"
+                    : enrolled
+                      ? "border-blue-200 bg-blue-50"
+                      : "border-gray-200"
+                } ${disabled ? "opacity-60" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(course.id)}
+                  onChange={() => toggleSelect(course.id)}
+                  disabled={disabled}
+                  className="mt-1 h-5 w-5 shrink-0 accent-gray-800"
+                />
+                <div className="flex flex-1 flex-col gap-1">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-semibold leading-tight">
+                        {course.title}
+                      </h2>
+                      {enrolled && (
+                        <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                          수강 중
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-sm font-bold">
+                      {formatPrice(course.price)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-500">
+                    <span>강사명: {course.instructorName}</span>
+                    <span>
+                      수강인원 {course.currentStudents.toLocaleString()}/{course.maxStudents.toLocaleString()}
+                      {course.isFull && (
+                        <span className="ml-1 text-xs text-red-500">
+                          (마감)
+                        </span>
+                      )}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-sm text-gray-500">
-                  <span>강사명: {course.instructorName}</span>
-                  <span>
-                    수강인원 {course.currentStudents.toLocaleString()}/{course.maxStudents.toLocaleString()}
-                    {course.isFull && (
-                      <span className="ml-1 text-xs text-red-500">(마감)</span>
-                    )}
-                  </span>
-                </div>
-              </div>
-            </label>
-          </li>
-        ))}
+              </label>
+            </li>
+          );
+        })}
       </ul>
 
       {/* Infinite scroll sentinel */}
