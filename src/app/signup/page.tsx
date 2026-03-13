@@ -2,7 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/auth";
+import { useToastStore } from "@/store/toast";
 import type { UserRole } from "@/types/api";
+import {
+  EMAIL_REGEX,
+  PHONE_REGEX,
+  DIGITS_ONLY_REGEX,
+  LOWERCASE_REGEX,
+  UPPERCASE_REGEX,
+  DIGIT_REGEX,
+  SPECIAL_CHAR_REGEX,
+} from "@/lib/regex";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -24,12 +35,12 @@ export default function SignupPage() {
     }
     if (!form.email.trim()) {
       newErrors.email = "이메일을 입력해주세요.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    } else if (!EMAIL_REGEX.test(form.email)) {
       newErrors.email = "올바른 이메일 형식이 아닙니다.";
     }
     if (!form.phone.trim()) {
       newErrors.phone = "휴대폰 번호를 입력해주세요.";
-    } else if (!/^010-\d{4}-\d{4}$/.test(form.phone)) {
+    } else if (!PHONE_REGEX.test(form.phone)) {
       newErrors.phone =
         "올바른 휴대폰 번호 형식이 아닙니다. (예: 010-1234-5678)";
     }
@@ -38,12 +49,10 @@ export default function SignupPage() {
     } else if (form.password.length < 6 || form.password.length > 10) {
       newErrors.password = "비밀번호는 6~10자여야 합니다.";
     } else {
-      const hasLower = /[a-z]/.test(form.password);
-      const hasUpper = /[A-Z]/.test(form.password);
-      const hasDigit = /[0-9]/.test(form.password);
-      const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(
-        form.password,
-      );
+      const hasLower = LOWERCASE_REGEX.test(form.password);
+      const hasUpper = UPPERCASE_REGEX.test(form.password);
+      const hasDigit = DIGIT_REGEX.test(form.password);
+      const hasSpecial = SPECIAL_CHAR_REGEX.test(form.password);
       if (
         [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length < 2
       ) {
@@ -69,7 +78,7 @@ export default function SignupPage() {
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
+    const digits = e.target.value.replace(DIGITS_ONLY_REGEX, "").slice(0, 11);
     let formatted = digits;
     if (digits.length > 7) {
       formatted = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
@@ -102,13 +111,26 @@ export default function SignupPage() {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || "회원가입에 실패했습니다.");
+        useToastStore.getState().show(err.message || "회원가입에 실패했습니다.", "error");
         return;
       }
 
+      // 자동 로그인
+      const loginRes = await fetch("http://localhost:8080/api/users/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, password: form.password }),
+      });
+
+      if (loginRes.ok) {
+        const data = await loginRes.json();
+        useAuthStore.getState().login(data.accessToken, data.user);
+      }
+
+      useToastStore.getState().show("회원가입이 완료되었습니다.");
       router.push("/courses");
     } catch {
-      alert("서버 연결에 실패했습니다.");
+      useToastStore.getState().show("서버 연결에 실패했습니다.", "error");
     } finally {
       setSubmitting(false);
     }
